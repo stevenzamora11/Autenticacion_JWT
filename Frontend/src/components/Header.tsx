@@ -1,4 +1,6 @@
-import { Title, ActionIcon, Container, rem, Paper } from '@mantine/core';
+import { Title, ActionIcon, Container, Button, Paper } from '@mantine/core';
+import { useNavigate } from '@tanstack/react-router';
+import {logoutClient} from '../services/auth'
 import { IconSun, IconMoon } from '@tabler/icons-react';
 import { useMantineColorScheme } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
@@ -8,6 +10,13 @@ export function Header() {
 
     const toggleColorScheme = () =>
         setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
+
+    const navigate = useNavigate();
+
+    function onLogout() {
+        logoutClient();
+        navigate({to: '/login', replace: true});
+    };
 
     return (
         <header>
@@ -37,6 +46,10 @@ export function Header() {
                             <IconMoon size={20} />
                         )}
                     </ActionIcon>
+
+                    <Button variant='default' onClick={onLogout}>
+                            Cerrar sesión
+                    </Button>
                 </Container>
             </Paper>
         </header>

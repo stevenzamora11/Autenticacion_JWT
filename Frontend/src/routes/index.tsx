@@ -1,17 +1,24 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useWalletStore } from '@/stores/walletStore';
 import { groupEventsByMonth } from '@/utils/months';
-import { useState } from 'react';
-import {Tooltip, Button, TextInput, Stack, Paper, Text, Group, ActionIcon, Divider} from '@mantine/core';
+import { useState, useEffect } from 'react';
+import {Tooltip, Button, TextInput, Stack, Paper, Text, Group, ActionIcon, Divider, Loader, Center, Notification} from '@mantine/core';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import dayjs from 'dayjs';
+import { useAuthGuard } from '../utils/useAuthGuard';
+import { listEvents, deleteEvent, type EventItem } from '../services/events';
 
 export const Route = createFileRoute('/')({
   component: BalancePage,
 });
 
 function BalancePage() {
+  useAuthGuard();
+  
   const [inputValue, setInputValue] = useState('0');
+  const [balanceInitial, setBalanceInitial] = useState(0);
+  const [items, setItems] = useState<EventItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const goToAddEvent = () => {
@@ -22,11 +29,20 @@ function BalancePage() {
     navigate({ to: `/event/form/${id}` });
   };
 
-  const { events, balanceInitial, setBalanceInitial, deleteEvent } = useWalletStore();
-  const summary = groupEventsByMonth(events, balanceInitial);
-
-  const totalEvents = events.length;
-  const totalMonths = summary.length;
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      setErr(null);
+      try {
+        const data = await listEvents({sort: 'date', order: 'desc', limit: 100});
+        setItems(data.items ?? []);
+      } catch(e: any) {
+        setErr(e?.message ?? 'Error al cargar eventos');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   const handleCalcular = () => {
     const parsed = parseFloat(inputValue);
@@ -34,6 +50,22 @@ function BalancePage() {
       setBalanceInitial(parsed);
     }
   };
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteEvent(id);
+      setItems((prev) => prev.filter((e) => e.id !== id));
+    } catch(e: any) {
+      setErr(e?.message ?? 'No se pudo eliminar el evento');
+    }
+  };
+
+  if(loading) return <Center mt="xl"><Loader /></Center>;
+  if(err) return <Notification color="red">{err}</Notification>;
+
+  const summary = groupEventsByMonth(items, balanceInitial);
+  const totalEvents = items.length;
+  const totalMonths = summary.length;
 
   return (
     <Stack gap="md">
@@ -112,11 +144,7 @@ function BalancePage() {
                       <ActionIcon
                         variant="light"
                         color="red"
-                        onClick={() => {
-                          if (confirm(`¿Seguro que deseas eliminar "${event.name}"?`)) {
-                            deleteEvent(event.id);
-                          }
-                        }}
+                        onClick={() => handleDelete(event.id)}
                       >
                         <IconTrash size={16} />
                       </ActionIcon>

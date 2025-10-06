@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useWalletStore } from '@/stores/walletStore';
 import { EventForm } from '@/components/EventForm';
 import type { EventFormType } from '@/types/event';
+import { useAuthGuard } from '@/utils/useAuthGuard';
+import { createEvent } from '@/services/events';
 
 // Ruta para creación
 export const Route = createFileRoute('/event/form/form')({
@@ -9,11 +10,16 @@ export const Route = createFileRoute('/event/form/form')({
 });
 
 function EventFormPage() {
-    const addEvent = useWalletStore((state) => state.addEvent);
+    useAuthGuard();
 
-    // Función para manejar el envío del formulario
-    const handleCreate = (data: EventFormType) => {
-        addEvent(data);
+    const handleCreate = async (data: EventFormType) => {
+        await createEvent({
+            name: data.name,
+            description: data.description,
+            amount: Number(data.amount),
+            type: data.type,
+            date: data.date,
+        });
     };
 
     return (

@@ -1,9 +1,10 @@
 import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router';
-import { useWalletStore } from '@/stores/walletStore';
 import { EventForm } from '@/components/EventForm';
 import type { EventFormType } from '@/types/event';
-
-import dayjs from 'dayjs';
+import { useAuthGuard } from '@/utils/useAuthGuard';
+import { useEffect, useState } from 'react';
+import { getEvent, updateEvent, deleteEvent } from '@/services/events';
+import { Center, Loader, Notification, Group, Button } from '@mantine/core';
 
 // Ruta para edición
 export const Route = createFileRoute('/event/form/$eventId')({
@@ -11,45 +12,68 @@ export const Route = createFileRoute('/event/form/$eventId')({
 });
 
 function EditEventPage() {
+    useAuthGuard();
     const navigate = useNavigate();
     const { eventId } = useParams({ from: Route.id });
 
-    const { events, updateEvent } = useWalletStore();
+    const [loading, setLoading] = useState(true);
+    const [err, setErr] = useState<string | null>(null);
+    const [initialValues, setInitialValues] = useState<EventFormType | null>(null);
 
-    // Buscar evento a editar
-    const event = events.find((e) => e.id === eventId);
+    useEffect(() => {
+        (async () => {
+            setErr(null);
+            setLoading(true);
+            try {
+                const ev = await getEvent(eventId!);
+                setInitialValues({
+                    name: ev.name,
+                    description: ev.description ?? '',
+                    amount: ev.amount,
+                    date: ev.date,
+                    type: ev.type,
+                });
+            } catch(e: any) {
+                setErr(e?.message ?? 'Error al cargar evento');
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, [eventId]);
 
-    // Si no se encuentra muestra un mensaje simple
-    if (!event) {
-        return <div>Evento no encontrado</div>;
-    }
-
-    // Adaptar el evento a formato EventFormType
-    const initialValues: EventFormType = {
-        name: event.name,
-        description: event.description,
-        amount: event.amount,
-        date: event.date, // sigue siendo string
-        type: event.type,
+    const handleUpdate = async (data: EventFormType) => {
+        await updateEvent(eventId!, {
+            name: data.name,
+            description: data.description,
+            amount: Number(data.amount),
+            type: data.type,
+            date: data.date,
+        });
     };
 
-    // Función para actualizar
-    const handleUpdate = (data: EventFormType) => {
-        const formatted = {
-            ...data,
-            date: dayjs(data.date).toISOString(), // convertir a ISO string
-        };
-
-        updateEvent(eventId, formatted);
-        navigate({ to: '/' });
+    const handleDelete = async () => {
+        await deleteEvent(eventId!);
+        navigate({to: '/', replace: true});
     };
+
+    if(loading) return <Center mt="xl"><Loader /></Center>;
+    if(err) return <Notification color="red">{err}</Notification>;
+    if(!initialValues) return <Notification color="yellow">Evento no encontrado</Notification>;
 
     return (
-        <EventForm
+        <>
+            <Group justify="end" mb="md">
+                <Button color="red" variant="light" onClick={handleDelete}>
+                    Eliminar
+                </Button>
+            </Group>
+
+            <EventForm
             title="Editar Evento"
             onSubmit={handleUpdate}
             submitLabel="Actualizar"
             initialValues={initialValues}
-        />
+            />
+        </>
     );
 }

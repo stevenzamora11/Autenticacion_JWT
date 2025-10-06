@@ -12,9 +12,9 @@ import { EventFormSchema, OptionSchema, type EventFormType } from '@/types/event
 interface EventFormProps {
     title: string;
     submitLabel: string;
-    onSubmit: (data: EventFormType) => void;
+    onSubmit: (data: EventFormType) => void | Promise<void>;
     initialValues?: EventFormType;
-}
+};
 
 export function EventForm({
     title,
@@ -66,14 +66,14 @@ export function EventForm({
         }
     }, [initialValues]);
 
-    const handleSubmit = (values: EventFormType) => {
-        const formatted = {
+    const handleSubmit = async (values: EventFormType) => {
+        const formatted: EventFormType = {
             ...values,
             amount: Number(values.amount),
-            date: dayjs(values.date).toISOString(),
+            date: dayjs(values.date, 'YYYY-MM-DD').toISOString(),
         };
 
-        onSubmit(formatted);
+        await Promise.resolve(onSubmit(formatted));
 
         // Mostrar notificación
         showNotification({
@@ -114,10 +114,9 @@ export function EventForm({
                     />
 
                     <Tooltip label="Seleccione una fecha" withArrow>
-                        <DateInput
+                        <TextInput
                             label="Fecha"
-                            placeholder="DD/MM/AAAA"
-                            valueFormat="DD/MM/YYYY"
+                            type="date"
                             {...form.getInputProps('date')}
                         />
                     </Tooltip>
@@ -137,7 +136,8 @@ export function EventForm({
                                 value: opt,
                                 label: opt.charAt(0).toUpperCase() + opt.slice(1),
                             }))}
-                            {...form.getInputProps('type')}
+                            value={form.values.type}
+                            onChange={(v) => form.setFieldValue('type', (v as 'ingreso' | 'egreso') ?? 'ingreso')}
                         />
                     </Tooltip>
 
